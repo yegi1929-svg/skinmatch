@@ -54,18 +54,122 @@ ollama list                   # 두 모델이 보이면 준비 완료
 
 `bge-m3` 는 태그를 생략해도 Ollama 가 `bge-m3:latest` 로 붙인다.
 
-### 다른 컴퓨터의 Ollama 쓰기
+### 팀 Ollama 서버에 붙기 (클라이언트 쪽)
 
-`OLLAMA_HOST` 만 바꾼다. 단 Ollama 는 기본적으로 `127.0.0.1` 에만 바인딩되므로,
-**모델을 띄운 쪽**에서 `0.0.0.0` 으로 열어줘야 접속된다.
+모델을 내 컴퓨터에 받지 않고, 팀원이 띄워둔 Ollama 를 그대로 쓸 수 있다.
+`.env` 한 줄만 바꾸면 되고 코드는 손댈 필요 없다.
 
 ```ini
-OLLAMA_HOST=http://<그컴퓨터IP>:11434     # 붙는 쪽 .env
+OLLAMA_HOST=http://<서버IP>:11434
+EMBED_MODEL=bge-m3
+CHAT_MODEL=exaone3.5:7.8b
 ```
+
+`<서버IP>` 와 실제 접속 여부는 팀 채널에서 확인한다. 붙는지 먼저 확인:
+
 ```bash
-OLLAMA_HOST=0.0.0.0:11434 ollama serve   # 모델 있는 쪽에서 실행
-curl http://<그컴퓨터IP>:11434/api/tags   # 붙는 쪽에서 확인
+curl http://<서버IP>:11434/api/tags     # 모델 목록이 JSON 으로 오면 성공
 ```
+
+`Connection refused` 가 나오면 서버 쪽이 `127.0.0.1` 에만 바인딩된 상태다 —
+아래 "서버로 띄우기" 를 서버 관리자에게 전달한다.
+
+`EMBED_MODEL`/`CHAT_MODEL` 은 서버에 그 모델이 있어야 하므로 위 값을 그대로 쓴다.
+
+---
+
+## 내 컴퓨터를 팀 Ollama 서버로 띄우기 (호스팅)
+
+GPU 있는 컴퓨터 한 대에만 모델을 두고 팀 전체가 쓰는 구성. 모델 파일이
+4.8GB + 1.2GB 라 각자 받는 것보다 이게 낫다.
+
+### 1. 모델 준비
+
+```bash
+ollama pull bge-m3
+ollama pull exaone3.5:7.8b
+ollama list
+```
+
+### 2. 바인딩 주소 변경 — 이게 핵심
+
+Ollama 는 기본적으로 `127.0.0.1:11434` 에만 바인딩되어 **외부에서 절대 접속되지
+않는다.** 현재 상태 확인:
+
+```bash
+ss -tlnp | grep 11434
+# 127.0.0.1:11434  → 외부 접속 불가 (변경 필요)
+# 0.0.0.0:11434    → 외부 접속 가능
+```
+
+`ollama serve` 를 손으로 띄운 경우라면 환경변수만 주면 된다.
+
+```bash
+OLLAMA_HOST=0.0.0.0:11434 ollama serve
+```
+
+**systemd 서비스로 도는 경우**(Linux 기본 설치는 이쪽이다. `systemctl is-active
+ollama` 가 `active` 면 해당) 위 방법은 안 먹는다. drop-in override 를 만든다.
+패키지가 설치한 `ollama.service` 를 직접 고치지 않는 게 중요하다 — 직접 고치면
+ollama 를 업그레이드할 때 덮여서 원인 모를 접속 실패로 돌아온다.
+
+```bash
+sudo mkdir -p /etc/systemd/system/ollama.service.d
+sudo tee /etc/systemd/system/ollama.service.d/override.conf >/dev/null <<'CONF'
+[Service]
+Environment="OLLAMA_HOST=0.0.0.0:11434"
+CONF
+sudo systemctl daemon-reload
+sudo systemctl restart ollama
+```
+
+적용 확인:
+
+```bash
+ss -tlnp | grep 11434          # 0.0.0.0:11434 로 바뀌어야 한다
+systemctl show ollama -p Environment | tr ' ' '\n' | grep OLLAMA_HOST
+```
+
+### 3. 서버 IP 확인 — 팀원에게 알려줄 값
+
+```bash
+ip -4 -o addr show scope global | awk '{print $2": "$4}'
+ip route get 1.1.1.1 | head -1          # 실제 통신에 쓰이는 IP (src 뒤)
+```
+
+`virbr0`(libvirt), `lxdbr0`(LXD), `docker0` 는 가상 브리지라 팀원이 붙을 수 없다.
+**물리 인터페이스(`eno1`, `enp*`, `wlan0` 등)의 IP** 를 알려줘야 한다.
+
+### 4. 방화벽 열기
+
+```bash
+sudo ufw status                                   # inactive 면 이 단계 생략
+sudo ufw allow from <사내망대역> to any port 11434 proto tcp
+```
+
+`sudo ufw allow 11434` 로 전체 공개하지 말고 **사내망 대역으로 좁힌다**(아래 주의).
+
+### 5. 팀원 쪽에서 확인
+
+```bash
+curl http://<서버IP>:11434/api/tags
+```
+
+### 주의 — Ollama 에는 인증이 없다
+
+`0.0.0.0` 으로 열면 그 네트워크에서 **누구나 인증 없이** 이 컴퓨터의 모델과
+GPU 를 쓸 수 있고, 모델 삭제(`DELETE /api/delete`)까지 가능하다. 그래서
+
+- 사내망/VPN 안에서만 열고, 공인 IP 에 그대로 노출하지 않는다.
+- 방화벽은 포트 전체 개방이 아니라 사내망 대역으로 좁힌다.
+- 공개망에 내보내야 하면 Ollama 를 직접 노출하지 말고 인증 붙은 리버스 프록시
+  (nginx basic auth 등) 뒤에 둔다.
+
+### 서버가 죽어도 앱은 안 죽는다
+
+`OLLAMA_HOST` 가 응답하지 않으면 `retriever.py` 가 폴백 문구로 대체하고 넘어간다.
+점수·성분·근거는 DB 에서 오므로 그대로 나온다. 즉 Ollama 서버는 **문장 품질만**
+담당한다.
 
 ### 모델을 바꾸지 말아야 하는 이유
 
