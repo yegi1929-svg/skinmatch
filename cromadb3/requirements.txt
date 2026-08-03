@@ -1,0 +1,3 @@
+chromadb
+numpy
+python-dotenv

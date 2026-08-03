@@ -4,3 +4,8 @@ __pycache__/
 .claude/
 .impeccable/
 skills-lock.json
+
+# 사내망 IP·DB 비밀번호 등 실제 접속 정보 - .env.example 만 커밋한다
+.env
+.env.*
+!.env.example
