@@ -18,8 +18,8 @@ BGE-M3(1024차원, cosine)로 임베딩한 컬렉션 4개. `aihubdata3/chroma_db
 - `chromadb` (`rag/requirements.txt`)
 - 이 폴더 대신 팀 Chroma 서버로 붙일 수도 있다 - `rag/.env` 의 `CHROMA_HOST` /
   `CHROMA_PORT` 로 결정한다. 비워두면 이 폴더를 파일로 직접 연다. 폴더를 다른
-  위치에 뒀으면 `CHROMA_DB_PATH` 로 알려준다. 설정법은
-  [../docs/SETUP.md](../docs/SETUP.md).
+  위치에 뒀으면 `CHROMA_DB_PATH` 로 알려준다. 항목별 설명은
+  [../rag/.env.example](../rag/.env.example) 주석 참고.
 - 조회 시 반드시 `embedding_function=None`을 넘길 것 - 안 그러면 Chroma
   기본 ONNX(384차원) 임베더가 붙어서 여기 저장된 1024차원 BGE-M3 벡터와
   차원이 안 맞아 검색이 조용히 깨진다.

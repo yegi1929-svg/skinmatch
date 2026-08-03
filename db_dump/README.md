@@ -25,8 +25,8 @@
 
 ## 다시 받으려면
 
-라이브 DB에 접속 가능한 환경에서 (접속 정보는 [../docs/SETUP.md](../docs/SETUP.md)
-참고, 값은 `rag/.env` 에서 읽는다):
+라이브 DB에 접속 가능한 환경에서 (접속 정보는 `rag/.env` 에서 읽는다,
+항목 설명은 [../rag/.env.example](../rag/.env.example)):
 
 ```bash
 set -a && . ../rag/.env && set +a

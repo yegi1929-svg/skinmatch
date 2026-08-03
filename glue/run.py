@@ -4,7 +4,7 @@
     .venv/bin/python -m glue.run          # 권장
     .venv/bin/python glue/run.py          # 직접 실행해도 동작한다
 
-DB 접속 정보는 rag/.env 를 따른다(설정법은 docs/SETUP.md). Ollama(EXAONE)가 없거나
+DB 접속 정보는 rag/.env 를 따른다(항목 설명은 rag/.env.example). Ollama(EXAONE)가 없거나
 꺼져 있어도 앱은 죽지 않는다 - 추천 이유/주의 문구가 DB 원문 그대로만
 보일 뿐이다.
 """

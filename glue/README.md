@@ -33,7 +33,8 @@ cd "testproject0"
 
 - `../requirements.txt` (PySide6, requests) + `../rag/requirements.txt`
   (pymysql, python-dotenv, chromadb, numpy) + `glue/requirements.txt` (bcrypt)
-- `../rag/.env` - DB 접속정보. **설정 방법은 [../docs/SETUP.md](../docs/SETUP.md).**
+- `../rag/.env` - DB 접속정보. `cp ../rag/.env.example ../rag/.env` 후 값을
+  채운다(항목 설명은 [../rag/.env.example](../rag/.env.example) 주석).
   없으면 `paths.py`가 시작 시점에 막고 만드는 방법을 알려준다.
 - Ollama (선택) - 없어도 앱은 안 죽고, 추천 이유·주의 문구가 DB 원문 그대로만
   보인다(`rag/retriever.py`의 폴백).

@@ -36,8 +36,10 @@ cp rag/.env.example rag/.env      # 값은 팀 채널에서 받아 채운다
 python -m glue.run
 ```
 
-**접속 정보(IP·포트·계정) 설정 방법은 [docs/SETUP.md](docs/SETUP.md) 에 정리해 뒀다.**
-`rag/.env` 는 `.gitignore` 로 제외돼 있어 `git pull` 로는 받아지지 않는다.
+**설정할 항목과 의미는 [rag/.env.example](rag/.env.example) 의 주석에 전부 적어 뒀다**
+(DB·Chroma·Ollama). 실제 값(사내망 IP·계정·비밀번호)은 저장소에 없으니 팀
+채널에서 받는다 — `rag/.env` 는 `.gitignore` 로 제외돼 있어 `git pull` 로는
+받아지지 않는다.
 
 ## 프로젝트 구조
 
