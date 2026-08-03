@@ -25,8 +25,19 @@ cd skinmatch
 python3 -m venv venv
 source venv/bin/activate   # Windows는 venv\Scripts\activate
 pip install -r requirements.txt
-python main.py
+python main.py             # mock 데이터로 실행 (DB 없이 화면 흐름만 확인)
 ```
+
+실 DB·RAG를 붙여서 실행하려면 접속 정보 설정이 먼저 필요하다.
+
+```bash
+pip install -r requirements.txt -r rag/requirements.txt -r glue/requirements.txt
+cp rag/.env.example rag/.env      # 값은 팀 채널에서 받아 채운다
+python -m glue.run
+```
+
+**접속 정보(IP·포트·계정) 설정 방법은 [docs/SETUP.md](docs/SETUP.md) 에 정리해 뒀다.**
+`rag/.env` 는 `.gitignore` 로 제외돼 있어 `git pull` 로는 받아지지 않는다.
 
 ## 프로젝트 구조
 
@@ -69,6 +80,20 @@ Python 3.12 · PySide6 · FastAPI · MariaDB · Chroma DB · Ollama
 ```
 
 유사도 임계값 0.75 이상만 매칭으로 채택. 가중치 세부 값은 아직 미정 — 팀 실험으로 조정 예정.
+
+### 현재 구현된 공식 (`rag/retriever.py`)
+
+위 설계안은 아직 미적용이다. 지금 동작하는 것은 임베딩 유사도가 아니라 **DB
+`rag_documents.concern_type` 완전일치** 기반이다.
+
+```
+최종 점수 = 50 + min(긍정성분수 / 전체성분수, 1.0) * 40
+              - min(주의성분수 / 전체성분수, 1.0) * 30      (0~100, 반올림)
+```
+
+`min(..., 1.0)` clamp 와 `(성분, polarity)` 단위 `GROUP BY` 가 둘 다 있어야
+한다 — 빠지면 고민을 여러 개 고른 사용자에게 점수가 100점으로 포화된다.
+자세한 이유는 [rag/README.md](rag/README.md) 의 "점수 공식 주의" 참고.
 
 ## 일정 (7/29 수 ~ 8/6 목, 토·일 휴무)
 

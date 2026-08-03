@@ -20,16 +20,17 @@
 
 - 이 폴더 자체는 아무 의존성도 없다 - 그냥 JSON.
 - **직접 사용하는 코드는 지금 없다.** `glue/catalog.py`·`rag/retriever.py`는
-  전부 `10.10.10.190`의 라이브 DB를 SQL로 직접 조회하므로 이 스냅샷을 읽지
-  않는다. 오프라인 참고용/백업 용도.
+  전부 라이브 DB를 SQL로 직접 조회하므로 이 스냅샷을 읽지 않는다.
+  오프라인 참고용/백업 용도.
 
 ## 다시 받으려면
 
-라이브 DB(`10.10.10.190:3306/skinmatch_db`, 계정 `skinmatch`)에 접속 가능한
-환경에서:
+라이브 DB에 접속 가능한 환경에서 (접속 정보는 [../docs/SETUP.md](../docs/SETUP.md)
+참고, 값은 `rag/.env` 에서 읽는다):
 
 ```bash
-mysql -h 10.10.10.190 -P 3306 -u skinmatch -p skinmatch_db -e "SHOW TABLES"
+set -a && . ../rag/.env && set +a
+mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -p "$DB_NAME" -e "SHOW TABLES"
 # 또는 aihubdata3/db_dump.py 방식(pymysql로 테이블별 JSON + _schema.sql 생성)을 참고
 ```
 
