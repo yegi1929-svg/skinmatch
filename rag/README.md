@@ -1,0 +1,47 @@
+# rag/ — 매칭 점수 계산 + 추천/주의 문구 생성
+
+DB(`skinmatch_db`)를 직접 SQL로 조회해 제품×사용자 매칭 점수를 내고, 근거
+문서(`rag_documents.description`)만 바탕으로 자연어 추천 이유·주의 문구를
+생성한다.
+
+## 구조
+
+`retriever.py` 하나뿐.
+
+| 함수 | 역할 |
+|---|---|
+| `get_db_connection()` | `.env`의 DB 접속정보로 pymysql 커넥션 생성 |
+| `get_product_name(product_id)` | 제품명 조회 |
+| `compute_score(product_id, user_concerns)` | **핵심 점수 로직.** `product_ingredients` × `ingredients` × `rag_documents`를 조인해 `concern_type`이 일치하는 성분을 positive/caution으로 나누고, `50 + (긍정비율)*40 - (주의비율)*30`으로 점수를 낸다. DB 조회만 하므로 즉시 응답(빠름). |
+| `get_context_explanation(user_profile)` | (보너스) Ollama `bge-m3`로 프로필 문장을 임베딩해 Chroma `03_qa` 컬렉션에서 유사 사례 3건을 덧붙인다. 실패해도 예외 없이 빈 리스트. |
+| `_chroma_client()` | `CHROMA_HOST`가 채워져 있으면 팀 서버로 `HttpClient` 접속, 비어 있으면 `../chroma_db/`를 `PersistentClient`로 직접 연다. `get_context_explanation()`이 이 함수만 갈아끼우면 되므로 나머지 코드는 접속 방식과 무관하다. |
+| `generate_reason_text` / `generate_caution_text` | Ollama `exaone3.5:7.8b`로 `compute_score`가 찾은 근거 문서**만** 컨텍스트로 넘겨 1~2문장 자연어를 생성한다. 근거 밖 내용을 지어내지 않도록 시스템 프롬프트로 제한. Ollama 호출 실패 시 성분명 나열 폴백으로 대체(절대 예외를 던지지 않음). |
+| `analyze(product_id, user_profile)` | 위 전부를 묶어 `{score, positive_ingredients, caution_ingredients, reason_text, caution_text, extra_context, disclaimer}` 반환. |
+
+## 필요한 것
+
+- `requirements.txt`: `pymysql`, `python-dotenv`, `chromadb`, `numpy`
+  (`numpy`는 같은 폴더의 `chroma_client.py`가 쓴다)
+- `.env` (커밋 안 됨, `.env.example` 참고): `DB_HOST`, `DB_PORT`, `DB_USER`,
+  `DB_PASSWORD`, `DB_NAME`
+- **Ollama가 로컬(`http://localhost:11434`)에서 떠 있어야 함**, 모델:
+  - `bge-m3` (임베딩, 보너스 기능용)
+  - `exaone3.5:7.8b` (문장 생성) - 없어도 죽지 않고 폴백 문구로 대체됨
+- Chroma 벡터 DB (보너스 기능, 둘 중 하나) - `.env`의 `CHROMA_HOST`로 결정:
+  - `CHROMA_HOST`를 채우면 `CHROMA_PORT`(기본 8000)로 팀 서버에 접속
+  - 비워두면 `../chroma_db/`를 파일로 직접 연다
+  - 둘 다 실패해도(서버 다운, 폴더 없음) 예외 없이 빈 리스트를 반환하고 넘어간다
+
+## 단독 실행
+
+```bash
+cd rag
+python retriever.py          # __main__ 샘플 - p_001 제품, 모공 고민으로 analyze() 호출 후 JSON 출력
+```
+
+## 사용하는 곳
+
+[../glue/backend.py](../glue/backend.py)가 `compute_score()`를 즉시 호출해
+화면에 보여주고, [../glue/bootstrap.py](../glue/bootstrap.py)가
+`generate_reason_text`/`generate_caution_text`(Ollama, 몇 초 걸림)를 백그라운드
+스레드로 돌려 자연어 문구로 교체한다.

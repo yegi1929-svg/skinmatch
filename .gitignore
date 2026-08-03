@@ -1,9 +1,18 @@
 venv/
+.venv/
 __pycache__/
 *.pyc
 .claude/
 .impeccable/
 skills-lock.json
+
+# 로컬 DB 산출물 - chroma_db는 sqlite 파일이 GitHub 100MB 제한을 넘고,
+# skinmatch_db.sql은 실 데이터 덤프라 git으로 올리지 않는다.
+chroma_db/*
+!chroma_db/README.md
+*.sql
+db_dump/*
+!db_dump/README.md
 
 # 사내망 IP·DB 비밀번호 등 실제 접속 정보 - .env.example 만 커밋한다
 .env
