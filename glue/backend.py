@@ -91,7 +91,8 @@ def get_analysis(product_id, token=None):
     cautions_raw = result["caution_ingredients"]
 
     positives = [
-        {"name": i["name"], "reason": _shorten(i["reason"]), "evidence": ""}
+        {"name": i["name"], "reason": _shorten(i["reason"]),
+         "evidence": _shorten(i.get("evidence") or "", 40)}
         for i in positives_raw
     ]
     skin_type = profile.get("skin_type") or ""
@@ -139,10 +140,18 @@ def login(login_id, password):
 def register(payload):
     """공유 DB에 쓰지 않는다 - 이번 실행에서만 유효한 로컬 세션으로 처리한다.
 
-    원본 화면(screens/login_dialog.py)의 _do_signup() 은 이 응답의 내용과
-    무관하게 자신이 모은 payload 로 바로 state.login() 하므로, 여기서는
-    성공만 알려주면 된다.
+    payload 로 _session.profile 을 채워야 한다. 안 채우면 get_analysis() 가
+    프로필 없음으로 보고 영구히 0점을 돌려준다.
     """
+    _session.user = {"user_id": None, "login_id": payload.get("login_id"),
+                     "nickname": None, "email": payload.get("email")}
+    _session.profile = {
+        "gender": payload.get("gender"),
+        "age_group": payload.get("age_group"),
+        "skin_type": payload.get("skin_type"),
+        "concerns": list(payload.get("concerns") or []),
+        "external_factors": list(payload.get("external_factors") or []),
+    }
     return {"success": True, "access_token": "local-only", "persisted": False}
 
 
@@ -155,6 +164,8 @@ def update_profile(payload, token=None):
     """공유 DB에 쓰지 않는다 - 원본 화면이 반환값과 무관하게 state.profile 을
     직접 갱신하므로 로컬 세션 관점에서는 이걸로 충분하다.
     """
-    if _session.profile is not None:
-        _session.profile.update(payload)
+    if _session.profile is None:
+        _session.profile = {"gender": None, "age_group": None, "skin_type": None,
+                            "concerns": [], "external_factors": []}
+    _session.profile.update(payload)
     return {"success": True, "persisted": False}

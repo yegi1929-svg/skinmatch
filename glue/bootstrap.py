@@ -133,10 +133,14 @@ def attach_async_reason(detail_screen):
         if not positives_raw and not cautions_raw:
             return
 
+        # 워커 스레드가 시작되기 전에 프로필을 지금 값으로 붙잡아 둔다.
+        session_profile = backend._session.profile
+
         def worker():
             from rag import retriever
             if positives_raw:
-                text = retriever.generate_reason_text(product_name, positives_raw)
+                text = retriever.generate_reason_text(product_name, positives_raw,
+                                                     session_profile)
                 if current["epoch"] == my_epoch:
                     signals.reason_ready.emit(product_id, text)
             if cautions_raw:

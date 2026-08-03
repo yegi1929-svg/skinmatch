@@ -9,6 +9,7 @@ from screens.product_list_screen import ProductListScreen
 from screens.product_detail_screen import ProductDetailScreen
 from screens.myinfo_screen import MyInfoScreen
 from screens.login_dialog import LoginDialog
+from core.state import state
 
 BASE_DIR = Path(__file__).parent
 FONT_DIR = BASE_DIR / "resources" / "fonts"
@@ -56,6 +57,15 @@ class MainWindow(QMainWindow):
         dialog = LoginDialog(self)
         if dialog.exec():
             self.home.refresh()
+            # 로그인 전에 보고 있던 화면도 다시 그린다. 안 그리면 상세 화면에
+            # 로그인 유도 카드가 그대로 남는다.
+            if not state.logged_in:
+                return
+            current = self.stack.currentWidget()
+            if current is self.product_detail and state.current_product_id:
+                self.product_detail.set_product(state.current_product_id)
+            elif current is self.myinfo:
+                self.myinfo.refresh()
 
     def _go_home(self):
         self.home.refresh()

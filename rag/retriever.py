@@ -68,18 +68,28 @@ def compute_score(product_id, user_concerns):
             caution_ingredients = []
             if user_concerns:
                 placeholders = ", ".join(["%s"] * len(user_concerns))
+                # GROUP BY 로 (성분, polarity) 하나당 한 행만 남긴다. 안 하면 같은
+                # 성분이 고민·문서 수만큼 중복되어 점수 분자가 성분 수를 넘고,
+                # 화면 성분 목록에도 같은 이름이 여러 번 나온다.
+                # source_title 은 근거(PMID/DOI)라서 같이 가져온다.
                 cur.execute(
                     f"""
-                    SELECT i.korean_name AS name, r.polarity, r.description AS reason
+                    SELECT i.ingredient_id,
+                           i.korean_name AS name,
+                           r.polarity,
+                           MIN(r.description) AS reason,
+                           MIN(r.source_title) AS evidence
                     FROM product_ingredients pi
                     JOIN ingredients i ON i.ingredient_id = pi.ingredient_id
                     JOIN rag_documents r ON r.ingredient_id = i.ingredient_id
                     WHERE pi.product_id = %s AND r.concern_type IN ({placeholders})
+                    GROUP BY i.ingredient_id, i.korean_name, r.polarity
                     """,
                     (product_id, *user_concerns),
                 )
                 for row in cur.fetchall():
-                    item = {"name": row["name"], "reason": row["reason"]}
+                    item = {"name": row["name"], "reason": row["reason"],
+                            "evidence": row["evidence"] or ""}
                     if row["polarity"] == "positive":
                         positive_ingredients.append(item)
                     elif row["polarity"] == "caution":
@@ -89,8 +99,12 @@ def compute_score(product_id, user_concerns):
 
     score = 50.0
     if total_ingredients > 0:
-        score += (len(positive_ingredients) / total_ingredients) * 40
-        score -= (len(caution_ingredients) / total_ingredients) * 30
+        # 비율을 1.0 으로 잘라서 상한 포화를 막는다. 안 잘라내면 긍정 기여가
+        # 100점을 넘겨버려서 주의 성분 감점이 아예 반영되지 않는다.
+        pos_ratio = min(len(positive_ingredients) / total_ingredients, 1.0)
+        cau_ratio = min(len(caution_ingredients) / total_ingredients, 1.0)
+        score += pos_ratio * 40
+        score -= cau_ratio * 30
     score = round(max(0.0, min(100.0, score)))
 
     return {
