@@ -1,0 +1,4 @@
+chromadb
+python-dotenv
+numpy
+pymysql
